@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#07080A">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Groceries">
+<title>Grocery List</title>
+<meta name="claude:search" content="A voice-driven grocery list app: tap the microphone and say items like 'milk, eggs and two pounds of ground beef', and they are split into separate items and sorted by store aisle. Tap items to check them off while shopping, clear what is in the cart, or type items instead. Dark phone-style app with an electric blue microphone button, similar to a shopping list or Reminders grocery list.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07080A;--panel:#111317;--panel2:#171a1f;--line:#23272e;--ink:#E6E8EB;--mute:#8B929C;--blue:#2F9BFF;--amber:#E3A04F;--red:#ff6b6b}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito Sans",-apple-system,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.wrap{max-width:680px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 190px)}
+header{display:flex;align-items:center;gap:10px}
+header svg{width:42px;height:42px;border-radius:10px;flex:none}
+header h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header p{margin:0;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:769px){header svg{width:38px;height:38px;border-radius:9px}header h1{font-size:26px}header p{font-size:14px}}
+.stats{display:flex;gap:10px;margin:18px 0 6px}
+.stat{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.stat b{display:block;font-size:30px;font-weight:600;line-height:1.1}
+.stat span{font-size:13px;color:var(--mute)}
+.stat.cart b{color:var(--blue)}
+</style>
+<div class="wrap">
+<header>
+  <svg viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="10" fill="#2F9BFF"/><path d="M9 12h3.2l3.3 13.2h13.3l2.9-9.6H14" fill="none" stroke="#07080A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="17.5" cy="30" r="2.1" fill="#07080A"/><circle cx="27" cy="30" r="2.1" fill="#07080A"/><rect x="24.6" y="5.5" width="5" height="8.6" rx="2.5" fill="#07080A"/></svg>
+  <div><h1>Grocery List</h1><p id="sub">Tap the mic and say what you need</p></div>
+</header>
+
+<div class="stats">
+  <div class="stat"><b id="nLeft">0</b><span>to get</span></div>
+  <div class="stat cart"><b id="nDone">0</b><span>in the cart</span></div>
+</div>
+
+<style>
+.banner{display:none;margin:12px 0 0;background:var(--amber);color:#1a1206;border-radius:12px;padding:10px 14px;font-size:14px;font-weight:600}
+.banner.on{display:block}
+.aisle{margin-top:20px}
+.aisle h2{margin:0 0 8px;font-size:13px;font-weight:700;color:var(--mute);display:flex;justify-content:space-between}
+.items{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.it{display:flex;align-items:center;gap:12px;padding:0 6px 0 14px;min-height:54px;border-top:1px solid var(--line)}
+.it:first-child{border-top:0}
+.chk{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid #3a404a;display:grid;place-items:center;background:none;padding:0}
+.it.done .chk{background:var(--blue);border-color:var(--blue)}
+.chk svg{width:14px;height:14px;opacity:0}
+.it.done .chk svg{opacity:1}
+.nm{flex:1;padding:14px 0;background:none;border:0;text-align:left;font-size:17px}
+.nm small{color:var(--mute);font-size:14px;margin-left:6px}
+.it.done .nm{color:var(--mute);text-decoration:line-through}
+.x{flex:none;width:44px;height:44px;background:none;border:0;color:#5b626c;font-size:22px;line-height:1}
+.x:hover{color:var(--red)}
+.empty{margin-top:28px;text-align:center;color:var(--mute);padding:34px 20px;border:1px dashed var(--line);border-radius:16px}
+.empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px;font-weight:600}
+.empty q{display:block;margin-top:10px;color:var(--blue);font-style:italic}
+.tools{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+.tools button{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:15px}
+.tools .danger{color:var(--amber)}
+</style>
+<div id="banner" class="banner"></div>
+<div id="list"></div>
+<div id="empty" class="empty"><b>Your list is empty</b>Tap the blue mic and talk naturally, for example:<q>“Milk, a dozen eggs, two pounds of ground beef and some bananas”</q></div>
+<div class="tools" id="tools">
+  <button id="clearDone" class="danger">Clear checked</button>
+  <button id="copy">Copy list</button>
+  <button id="clearAll">Start over</button>
+</div>
+</div>
+
+<style>
+.dock{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(to top,var(--bg) 70%,transparent);padding:22px 16px calc(env(safe-area-inset-bottom) + 14px)}
+.dock-in{max-width:680px;margin:0 auto}
+.live{min-height:24px;margin:0 4px 10px;color:var(--blue);font-size:16px;text-align:center;font-style:italic}
+.row{display:flex;gap:10px;align-items:center}
+.row form{flex:1;display:flex;background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.row input{flex:1;background:none;border:0;color:var(--ink);font:inherit;font-size:16px;padding:0 14px;min-height:56px;outline:none}
+.row input::placeholder{color:#626a75}
+.row form button{background:none;border:0;color:var(--blue);font-weight:700;padding:0 16px}
+.mic{flex:none;width:72px;height:72px;border-radius:50%;border:0;background:var(--blue);display:grid;place-items:center;box-shadow:0 6px 24px rgba(47,155,255,.35);position:relative}
+.mic svg{width:30px;height:30px}
+.mic.on{background:var(--red);box-shadow:0 6px 24px rgba(255,107,107,.4)}
+.mic.on::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--red);animation:pulse 1.3s ease-out infinite}
+@keyframes pulse{from{transform:scale(.9);opacity:1}to{transform:scale(1.25);opacity:0}}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 160px);transform:translate(-50%,20px);opacity:0;pointer-events:none;background:#1d2128;border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 14px;display:flex;align-items:center;gap:10px;font-size:15px;transition:.2s;max-width:calc(100% - 32px)}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toast button{background:none;border:0;color:var(--blue);font-weight:700;min-height:36px;padding:0 10px;flex:none}
+</style>
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="undo">Undo</button></div>
+<div class="dock"><div class="dock-in">
+  <div class="live" id="live"></div>
+  <div class="row">
+    <form id="form" autocomplete="off"><input id="say" enterkeyhint="done" placeholder="Type or use keyboard mic…" aria-label="Add items"><button type="submit">Add</button></form>
+    <button class="mic" id="mic" aria-label="Speak items"><svg viewBox="0 0 24 24" fill="#07080A"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path d="M5 11a7 7 0 0 0 14 0" fill="none" stroke="#07080A" stroke-width="2" stroke-linecap="round"/><path d="M12 18v3.5" stroke="#07080A" stroke-width="2" stroke-linecap="round"/></svg></button>
+  </div>
+</div></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY = 'grocery-voice-list-v1';
+
+/* ---------- aisles ---------- */
+const AISLES = [
+ ['Produce', /\b(apples?|bananas?|oranges?|lemons?|limes?|grapes?|berries|strawberr|blueberr|raspberr|melon|watermelon|cantaloupe|peach|pears?|plums?|cherr|pineapple|mango|avocado|tomato|potato|onions?|garlic|lettuce|spinach|kale|cabbage|carrots?|celery|cucumbers?|peppers?|jalape|broccoli|cauliflower|corn on|zucchini|squash|mushroom|green beans|asparagus|herbs?|cilantro|parsley|basil|ginger|salad|scallion|radish|sweet potato|fruit|veggie|vegetable)/],
+ ['Meat & seafood', /\b(beef|steak|ground|chicken|turkey|pork|ham\b|bacon|sausage|brat|hot dogs?|ribs|roast|lamb|fish|salmon|tuna steak|shrimp|tilapia|cod|crab|lobster|meat|wings|thighs|breasts?|deli|salami|pepperoni|lunch ?meat)/],
+ ['Dairy & eggs', /\b(milk|eggs?|cheese|butter|yogurt|yoghurt|cream|sour cream|half and half|cottage|creamer|margarine|whipped)/],
+ ['Bakery', /\b(bread|buns?|rolls?|bagels?|muffins?|tortillas?|croissant|cake|donuts?|doughnut|pita|english muffin|biscuits)/],
+ ['Frozen', /\b(frozen|ice cream|popsicle|pizza|waffles|ice\b|tater tots|fries)/],
+ ['Beverages', /\b(water|soda|pop\b|coke|pepsi|juice|coffee|tea\b|beer|wine|seltzer|gatorade|lemonade|drinks?|energy drink|sparkling)/],
+ ['Snacks', /\b(chips|crackers|cookies|candy|chocolate|popcorn|pretzels|nuts|peanuts|almonds|granola bars?|snacks?|jerky|trail mix|salsa|dip)/],
+ ['Pantry', /\b(rice|pasta|spaghetti|noodles|macaroni|mac and cheese|flour|sugar|salt|pepper\b|spice|oil|vinegar|sauce|ketchup|mustard|mayo|mayonnaise|relish|dressing|soup|broth|stock|beans|canned|cereal|oatmeal|oats|peanut butter|jelly|jam|honey|syrup|baking|yeast|vanilla|cinnamon|seasoning|tuna|pickles|olives|ramen|stuffing|gravy|bbq|barbecue)/],
+ ['Household', /\b(paper towels?|toilet paper|tp\b|napkins|trash bags?|garbage bags?|foil|plastic wrap|ziploc|baggies|detergent|soap|dish|sponges?|cleaner|bleach|batteries|light ?bulbs?|dryer sheets|wipes|charcoal|propane|cat litter|litter|dog food|cat food|pet)/],
+ ['Personal care', /\b(shampoo|conditioner|toothpaste|toothbrush|deodorant|razors?|lotion|sunscreen|floss|mouthwash|tissues|kleenex|band-?aids?|vitamins|tylenol|advil|ibuprofen|medicine|q-?tips|cotton)/],
+];
+const ORDER = AISLES.map(a => a[0]).concat('Other');
+const aisleOf = name => { const n = name.toLowerCase(); for (const [a, re] of AISLES) if (re.test(n)) return a; return 'Other'; };
+
+/* ---------- speech parsing ---------- */
+const NUM = {a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,couple:2,few:3,half:.5};
+const KEEP = ['mac and cheese','macaroni and cheese','salt and pepper','peanut butter and jelly','half and half','sweet and sour','pork and beans','franks and beans','oil and vinegar','chips and salsa','cookies and cream','rice and beans','bread and butter','ham and cheese'];
+const UNIT = '(dozen|pounds?|lbs?|ounces?|oz|gallons?|half gallons?|quarts?|liters?|bags?|boxes?|cans?|bottles?|packs?|packages?|jars?|loaf|loaves|bunch(?:es)?|heads?|cartons?|cases?|rolls?|sticks?|containers?|tubs?|blocks?|bars?)';
+const QTY_RE = new RegExp('^(\\d+(?:\\.\\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a couple(?: of)?|couple(?: of)?|a few|few|half a)\\s+(?:' + UNIT + '\\s+)?(?:of\\s+)?(.+)$');
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+function parse(raw) {
+  let t = ' ' + raw.toLowerCase().replace(/[“”"]/g, '') + ' ';
+  let mode = 'add';
+  const rm = t.match(/^\s*(?:please\s+)?(remove|delete|take off|cross off|check off|scratch|got|i got|we got|grabbed)\s+(.*)$/);
+  if (rm) { mode = /got|grabbed|cross|check/.test(rm[1]) ? 'check' : 'remove'; t = ' ' + rm[2]; }
+  KEEP.forEach((k, i) => { t = t.split(k).join('§' + i + '§'); });
+  t = t.replace(/[.!?;]/g, ',').replace(/\b(and then|and also|and|also|plus|then|oh and|as well as|along with)\b/g, ',');
+  const out = [];
+  for (let p of t.split(/,|\n/)) {
+    p = p.replace(/§(\d+)§/g, (_, i) => KEEP[i]).trim();
+    p = p.replace(/^(okay|ok|so|um+|uh+|alright|well|hey|yeah)\b[\s,]*/,'')
+         .replace(/^(i|we)\s+(need|needs|want|gotta get|have to get|should get|need to get|need to buy|are out of|ran out of|'re out of)\s+/,'')
+         .replace(/^(we're|were|i'm|im)\s+(out of|low on)\s+/,'')
+         .replace(/^(add|get|buy|pick up|grab|put|and)\s+/,'')
+         .replace(/\s+(to|on|onto)\s+(the\s+)?(list|grocery list)$/,'')
+         .replace(/^(some|more|any|the|my|our)\s+/,'').replace(/\s+please$/,'').trim();
+    if (!p || /^(that's it|thats it|that is it|done|nothing|the list)$/.test(p)) continue;
+    let qty = '', name = p;
+    const m = p.match(QTY_RE);
+    if (m) {
+      let n = m[1].replace(/ of$/, '');
+      n = NUM[n.replace(/^a (couple|few)$/, '$1').replace(/^half a$/, 'half')] ?? n;
+      const unit = m[2] || '';
+      name = m[3].replace(/^(some|of)\s+/, '');
+      if (unit) qty = /^(a|an|one)$/.test(m[1]) ? unit : (n === .5 ? '½' : n) + ' ' + unit;
+      else if (n !== 1 || !/^(a|an)$/.test(m[1])) qty = n === 1 ? '' : String(n === .5 ? '½' : n);
+    }
+    name = name.replace(/\s+/g, ' ').trim();
+    if (name) out.push({ name: cap(name), qty });
+  }
+  return { mode, items: out };
+}
+
+/* ---------- state + storage ---------- */
+let items = [];
+try { items = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) {}
+let db = null, pending = [];
+const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (e) {} };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const clean = it => ({ name: it.name, qty: it.qty || '', aisle: it.aisle, done: !!it.done, t: it.t });
+
+function put(it) { if (db) db.doc('items/' + it.id).set(clean(it)).catch(err); else pending.push(['set', it]); }
+function patch(id, f) { if (db) db.doc('items/' + id).update(f).catch(err); else pending.push(['upd', id, f]); }
+function del(id) { if (db) db.doc('items/' + id).delete().catch(err); else pending.push(['del', id]); }
+function err() { banner('Couldn’t sync that change — it’s saved on this device.'); }
+function banner(msg) { const b = $('banner'); b.textContent = msg; b.classList.toggle('on', !!msg); }
+
+/* ---------- render ---------- */
+function render() {
+  saveLocal();
+  const left = items.filter(i => !i.done).length;
+  $('nLeft').textContent = left; $('nDone').textContent = items.length - left;
+  $('empty').style.display = items.length ? 'none' : '';
+  $('tools').style.display = items.length ? '' : 'none';
+  const groups = {};
+  items.forEach(i => (groups[i.aisle] ||= []).push(i));
+  $('list').innerHTML = ORDER.filter(a => groups[a]).map(a => {
+    const g = groups[a].sort((x, y) => x.done - y.done || x.t - y.t);
+    const n = g.filter(i => !i.done).length;
+    return `<section class="aisle"><h2><span>${esc(a)}</span><span>${n ? n + ' left' : 'done'}</span></h2><div class="items">${g.map(i =>
+      `<div class="it${i.done ? ' done' : ''}" data-id="${esc(i.id)}"><button class="chk" data-act="tog" aria-label="Check off ${esc(i.name)}"><svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7" fill="none" stroke="#07080A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="nm" data-act="tog">${esc(i.name)}${i.qty ? `<small>${esc(i.qty)}</small>` : ''}</button><button class="x" data-act="del" aria-label="Remove ${esc(i.name)}">×</button></div>`
+    ).join('')}</div></section>`;
+  }).join('');
+}
+
+/* ---------- actions ---------- */
+let undoFn = null, toastT;
+function toast(msg, undo) {
+  $('toastMsg').textContent = msg; undoFn = undo || null;
+  $('undo').style.display = undo ? '' : 'none';
+  $('toast').classList.add('on'); clearTimeout(toastT);
+  toastT = setTimeout(() => $('toast').classList.remove('on'), 5000);
+}
+const find = name => items.find(i => i.name.toLowerCase().replace(/s$/, '') === name.toLowerCase().replace(/s$/, ''));
+const fuzzy = name => { const n = name.toLowerCase().replace(/s$/, ''); return items.find(i => !i.done && i.name.toLowerCase().includes(n)) || find(name); };
+
+function handle(text) {
+  const { mode, items: got } = parse(text);
+  if (!got.length) return;
+  if (mode === 'add') {
+    const added = [], dup = [];
+    got.forEach(g => {
+      const ex = find(g.name);
+      if (ex && !ex.done) { dup.push(ex.name); return; }
+      if (ex && ex.done) { ex.done = false; if (g.qty) ex.qty = g.qty; patch(ex.id, { done: false, qty: ex.qty }); added.push(ex); return; }
+      const it = { id: uid(), name: g.name, qty: g.qty, aisle: aisleOf(g.name), done: false, t: Date.now() };
+      items.push(it); put(it); added.push(it);
+    });
+    render();
+    if (added.length) toast('Added ' + added.map(a => a.name).join(', ') + (dup.length ? ' · already had ' + dup.join(', ') : ''), () => {
+      added.forEach(a => { items = items.filter(i => i.id !== a.id); del(a.id); }); render();
+    });
+    else if (dup.length) toast('Already on the list: ' + dup.join(', '));
+  } else {
+    const hit = got.map(g => fuzzy(g.name)).filter(Boolean);
+    if (!hit.length) { toast('Didn’t find ' + got.map(g => g.name).join(', ')); return; }
+    if (mode === 'check') { hit.forEach(h => { h.done = true; patch(h.id, { done: true }); }); render(); toast('Checked off ' + hit.map(h => h.name).join(', '), () => { hit.forEach(h => { h.done = false; patch(h.id, { done: false }); }); render(); }); }
+    else { const gone = hit.slice(); items = items.filter(i => !gone.includes(i)); gone.forEach(h => del(h.id)); render(); toast('Removed ' + gone.map(h => h.name).join(', '), () => { gone.forEach(h => { items.push(h); put(h); }); render(); }); }
+  }
+}
+
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const id = b.closest('.it').dataset.id, it = items.find(i => i.id === id); if (!it) return;
+  if (b.dataset.act === 'tog') { it.done = !it.done; patch(id, { done: it.done }); render(); }
+  else { items = items.filter(i => i !== it); del(id); render(); toast('Removed ' + it.name, () => { items.push(it); put(it); render(); }); }
+});
+$('undo').addEventListener('click', () => { if (undoFn) undoFn(); undoFn = null; $('toast').classList.remove('on'); });
+$('form').addEventListener('submit', e => { e.preventDefault(); const v = $('say').value.trim(); if (v) { handle(v); $('say').value = ''; } });
+$('clearDone').addEventListener('click', () => {
+  const gone = items.filter(i => i.done); if (!gone.length) return toast('Nothing checked yet');
+  items = items.filter(i => !i.done); gone.forEach(g => del(g.id)); render();
+  toast('Cleared ' + gone.length + ' checked', () => { gone.forEach(g => { items.push(g); put(g); }); render(); });
+});
+let armed = false;
+$('clearAll').addEventListener('click', e => {
+  if (!armed) { armed = true; e.target.textContent = 'Tap again to clear'; setTimeout(() => { armed = false; e.target.textContent = 'Start over'; }, 3000); return; }
+  armed = false; e.target.textContent = 'Start over';
+  const gone = items.slice(); items = []; gone.forEach(g => del(g.id)); render();
+  toast('List cleared', () => { gone.forEach(g => { items.push(g); put(g); }); render(); });
+});
+$('copy').addEventListener('click', () => {
+  const txt = ORDER.map(a => { const g = items.filter(i => i.aisle === a && !i.done); return g.length ? a + '\n' + g.map(i => '- ' + i.name + (i.qty ? ' (' + i.qty + ')' : '')).join('\n') : ''; }).filter(Boolean).join('\n\n');
+  navigator.clipboard?.writeText(txt || 'List is empty').then(() => toast('Copied to clipboard'), () => toast('Copy not allowed here'));
+});
+
+/* ---------- voice ---------- */
+const mic = $('mic'), live = $('live');
+let dict = null, rec = null, listening = false, heard = '';
+const NativeSR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function setOn(on) { listening = on; mic.classList.toggle('on', on); mic.setAttribute('aria-label', on ? 'Stop listening' : 'Speak items'); $('sub').textContent = on ? 'Listening… say your items' : 'Tap the mic and say what you need'; if (!on) setTimeout(() => { if (!listening) live.textContent = ''; }, 1200); }
+
+mic.addEventListener('click', () => {
+  if (dict) {
+    if (listening) { dict.stop().catch(() => {}); return; }
+    dict.start().then(() => setOn(true)).catch(e => {
+      const r = String(e && (e.reason || e.message || e));
+      if (/not_granted/.test(r)) { dict = null; banner('Mic permission was declined — you can still use the keyboard mic in the box below.'); }
+      setOn(false);
+    });
+    return;
+  }
+  if (NativeSR) {
+    if (listening && rec) { rec.stop(); return; }
+    try {
+      rec = new NativeSR(); rec.lang = 'en-US'; rec.interimResults = true; rec.continuous = true; heard = '';
+      rec.onresult = ev => { let interim = ''; for (let i = ev.resultIndex; i < ev.results.length; i++) { const r = ev.results[i]; if (r.isFinal) { handle(r[0].transcript); live.textContent = '“' + r[0].transcript.trim() + '”'; } else interim += r[0].transcript; } if (interim) live.textContent = interim; };
+      rec.onend = () => setOn(false);
+      rec.onerror = e => { setOn(false); if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { rec = null; useKeyboard(); } };
+      rec.start(); setOn(true);
+      return;
+    } catch (e) { rec = null; }
+  }
+  useKeyboard();
+});
+function useKeyboard() {
+  $('say').focus();
+  banner('');
+  toast('Tap the mic on your keyboard and speak, then hit Add');
+}
+
+window.claude?.use?.('dictation').then(d => {
+  if (!d) return;
+  dict = d;
+  d.onPartial(({ text }) => { live.textContent = text; });
+  d.onFinal(({ text }) => { if (text && text.trim()) { live.textContent = '“' + text.trim() + '”'; handle(text); } });
+  d.onState(({ state }) => setOn(state === 'listening'));
+}).catch(() => {});
+
+/* ---------- shared sync ---------- */
+window.claude?.use?.('db').then(d => {
+  if (!d) return;
+  db = d;
+  const q = pending; pending = [];
+  q.forEach(([op, a, b]) => op === 'set' ? put(a) : op === 'upd' ? patch(a, b) : del(a));
+  let first = true;
+  db.collection('items').onSnapshot(snap => {
+    if (snap.metadata?.fromCache && first) return;
+    const remote = snap.docs.map(s => ({ id: s.id, ...s.data() }));
+    if (first && !remote.length && items.length) items.forEach(put);  // move this device's list up once
+    else items = remote;
+    first = false; render();
+  }, () => banner('Offline — changes are kept on this device.'));
+}).catch(() => {});
+
+render();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#say').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
