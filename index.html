@@ -136,8 +136,48 @@ const aisleOf = name => { const n = name.toLowerCase(); for (const [a, re] of AI
 const NUM = {a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,couple:2,few:3,half:.5};
 const KEEP = ['mac and cheese','macaroni and cheese','salt and pepper','peanut butter and jelly','half and half','sweet and sour','pork and beans','franks and beans','oil and vinegar','chips and salsa','cookies and cream','rice and beans','bread and butter','ham and cheese'];
 const UNIT = '(dozen|pounds?|lbs?|ounces?|oz|gallons?|half gallons?|quarts?|liters?|bags?|boxes?|cans?|bottles?|packs?|packages?|jars?|loaf|loaves|bunch(?:es)?|heads?|cartons?|cases?|rolls?|sticks?|containers?|tubs?|blocks?|bars?)';
-const QTY_RE = new RegExp('^(\\d+(?:\\.\\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a couple(?: of)?|couple(?: of)?|a few|few|half a)\\s+(?:' + UNIT + '\\s+)?(?:of\\s+)?(.+)$');
+const QTY_RE = new RegExp('^(a couple(?: of)?|couple(?: of)?|a few|half a|\\d+(?:\\.\\d+)?|an|a|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|few)\\s+(?:' + UNIT + '\\s+)?(?:of\\s+)?(.+)$');
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+/* run-on speech ("milk a dozen eggs ground beef bananas") -> separate items */
+const FOODS = ('apple banana orange lemon lime grape strawberry blueberry raspberry blackberry cherry peach pear plum pineapple mango kiwi avocado watermelon cantaloupe melon tomato potato onion garlic lettuce spinach kale cabbage carrot celery cucumber pepper jalapeno broccoli cauliflower zucchini squash mushroom asparagus cilantro parsley basil ginger radish scallion corn salad coleslaw berry fruit vegetable veggie herb ' +
+ 'beef steak chicken turkey pork ham bacon sausage brat bratwurst hotdog ribs roast lamb fish salmon shrimp tilapia cod crab lobster meat wing thigh drumstick breast tenderloin chop meatball salami pepperoni bologna jerky ' +
+ 'milk egg cheese butter yogurt cream creamer margarine cottage ' +
+ 'bread bun roll bagel muffin tortilla croissant cake donut doughnut pita biscuit pie ' +
+ 'pizza ice waffle fries ' +
+ 'water soda pop coke pepsi juice coffee tea beer wine seltzer gatorade lemonade ' +
+ 'chips cracker cookie candy chocolate popcorn pretzel nut peanut almond cashew pecan walnut granola salsa dip hummus ' +
+ 'rice pasta spaghetti noodle macaroni flour sugar salt spice oil vinegar sauce ketchup mustard mayo mayonnaise relish dressing soup broth stock bean cereal oatmeal oat honey syrup yeast vanilla cinnamon seasoning tuna pickle olive ramen stuffing gravy jelly jam ' +
+ 'detergent soap sponge cleaner bleach battery bulb wipe charcoal propane litter napkin foil ' +
+ 'shampoo conditioner toothpaste toothbrush deodorant razor lotion sunscreen floss mouthwash tissue kleenex vitamin tylenol advil ibuprofen medicine').split(' ');
+const COMBOS = ['ground beef','ground turkey','ground chuck','ground pork','chicken breast','chicken thigh','chicken wing','chicken tender','pork chop','hot dog','lunch meat','deli meat','sour cream','cream cheese','cottage cheese','whipped cream','heavy cream','ice cream','half and half','chocolate milk','almond milk','oat milk','orange juice','apple juice','cranberry juice','grape juice','peanut butter','almond butter','green bean','green onion','bell pepper','sweet potato','corn on the cob','paper towel','toilet paper','trash bag','garbage bag','dish soap','hand soap','dryer sheet','laundry detergent','aluminum foil','plastic wrap','light bulb','cat food','dog food','cat litter','tomato sauce','pasta sauce','bbq sauce','barbecue sauce','soy sauce','hot sauce','olive oil','vegetable oil','cooking spray','chicken broth','beef broth','chicken noodle soup','cream of mushroom','english muffin','hamburger bun','hot dog bun','chocolate chip','potato chip','tortilla chip','frozen pizza','frozen vegetable','sparkling water','energy drink','brown sugar','powdered sugar','baking soda','baking powder','granola bar','trail mix','mac and cheese','salt and pepper','string cheese','cheddar cheese','shredded cheese','sliced cheese','lemon juice','lime juice','cole slaw','coffee creamer','coffee filter','ice cream cone','sandwich bag','freezer bag','cream of chicken','chicken nugget','fish stick','frozen fries'];
+const stem = w => w.replace(/ies$/, 'y').replace(/oes$/, 'o').replace(/([^s])s$/, '$1');
+const FOODSET = new Set(FOODS.map(stem));
+const COMBO = COMBOS.map(c => c.split(' ').map(stem)).sort((a, b) => b.length - a.length);
+const QSTART = /^(\d+(\.\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half|couple|few|dozen)$/;
+function segment(p) {
+  const w = p.split(/\s+/).filter(Boolean);
+  if (w.length < 2) return [p];
+  const st = w.map(stem), out = [];
+  let cur = [], head = false, mods = [];
+  const flush = () => { if (cur.length) out.push(cur.join(' ')); cur = []; head = false; };
+  for (let i = 0; i < w.length;) {
+    // quantity word starts a new item (unless it continues "a couple of", "half a", "dozen" after a/one)
+    if (QSTART.test(w[i]) && (head || mods.length) && !(cur.length && !head && /^(a|an|one|half|couple)$/.test(w[i - 1] || ''))) { if (mods.length) { cur.push(...mods); mods = []; } flush(); }
+    let len = 0;
+    for (const c of COMBO) if (c.every((x, k) => st[i + k] === x)) { len = c.length; break; }
+    if (!len && FOODSET.has(st[i])) len = 1;
+    if (len) {
+      if (head) { flush(); }
+      cur.push(...mods, ...w.slice(i, i + len)); mods = []; head = true; i += len;
+    } else {
+      if (head && !/^(of|and|with)$/.test(w[i])) mods.push(w[i]); else cur.push(...mods, w[i]), mods = [];
+      i++;
+    }
+  }
+  cur.push(...mods); flush();
+  return out.length ? out : [p];
+}
 
 function parse(raw) {
   let t = ' ' + raw.toLowerCase().replace(/[“”"]/g, '') + ' ';
@@ -156,8 +196,10 @@ function parse(raw) {
          .replace(/\s+(to|on|onto)\s+(the\s+)?(list|grocery list)$/,'')
          .replace(/^(some|more|any|the|my|our)\s+/,'').replace(/\s+please$/,'').trim();
     if (!p || /^(that's it|thats it|that is it|done|nothing|the list)$/.test(p)) continue;
-    let qty = '', name = p;
-    const m = p.match(QTY_RE);
+    for (let q of segment(p)) {
+    q = q.replace(/^(some|more|any|the|my|our)\s+/, '').trim(); if (!q) continue;
+    let qty = '', name = q;
+    const m = q.match(QTY_RE);
     if (m) {
       let n = m[1].replace(/ of$/, '');
       n = NUM[n.replace(/^a (couple|few)$/, '$1').replace(/^half a$/, 'half')] ?? n;
@@ -168,6 +210,7 @@ function parse(raw) {
     }
     name = name.replace(/\s+/g, ' ').trim();
     if (name) out.push({ name: cap(name), qty });
+    }
   }
   return { mode, items: out };
 }
